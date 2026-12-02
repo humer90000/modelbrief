@@ -1,0 +1,8 @@
+.env
+desk.proxy.conf
+data/
+*.db
+__pycache__/
+*.pyc
+web/node_modules/
+app/static/

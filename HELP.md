@@ -4,7 +4,7 @@ Eight steps. You can stop after any of them. Customers hear nothing from a thing
 
 This is the brief you keep for a model you already have. You type what a customer would ask, you read the answer, and you correct it. When you release, the program you already run can send that sentence. The model weights are not changed. The next question starts again from the release you last sent.
 
-The same pages are on the desk, under **How to use this**.
+Install is in the project README. The same pages are on the desk, under **How to use this**.
 
 ## 1. Pick a password
 

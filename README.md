@@ -1,6 +1,6 @@
 # Modelbrief
 
-This project is in development and testing. It is not a finished release. There is no install package in this repository yet.
+This project is in development and testing. It is not a finished release. The install package is in this repository. There is no prebuilt image to pull yet. The script builds one image on the server.
 
 Modelbrief is the brief you keep for a model you already have. That can be one you pay for, or one running on this machine. A shop, a cafe, a clinic desk, or a one-person delivery run puts in the price list, the return rule, and old chats. The model answers with that in front of it. The website, WhatsApp, Facebook, Instagram, Telegram, email, or the booking program you already run keeps sending the message. Modelbrief decides the sentence.
 
@@ -55,11 +55,46 @@ A shop question and a Facebook question are two filters on the same desk. You do
 - A practice question does not call your stock or calendar address. After you release, a real customer message can, if you saved that address.
 - Shared PHP hosting that cannot keep a process running cannot hold it. The model key would also be in the wrong place there.
 
+## What you need
+
+A machine you control. The same one that already runs the site, or the program that talks to customers. Shared PHP hosting that cannot keep a process running cannot hold it.
+
+Docker, with Compose. That is the only program you install on the server. The build uses Node to make the screen, then leaves Node out of the image. The running desk is Python. You do not install Python or Node yourself.
+
+A model you already have. A paid one needs its key. A local one, such as Ollama, does not. The script does not ask for the key and does not set the desk password.
+
 ## Install
 
-Not yet. The image and the install script come in a later release. This repository is the description and the screenshots.
+On the server:
 
-When the package is published, it is one image. Docker on the server, the desk on `127.0.0.1` and a free high port, and your existing program calling:
+```
+git clone https://github.com/humer90000/modelbrief.git
+cd modelbrief
+sh install.sh
+```
+
+The script checks for Docker, picks a free high port starting at 18480, writes `.env`, and builds the image. It asks one question. Press Enter and the desk stays on this machine. Or type a name such as `train.shop.com`.
+
+It does not set the password, the model key, or the program that already answers customers. If nginx or Caddy is installed and you typed a name, it writes `desk.proxy.conf` and does not install that snippet. Copy it into the site file you already have, then reload that server yourself. Ports 80 and 443 stay with it.
+
+Open `http://127.0.0.1:<port>` on the server, or through a tunnel. The script prints the port. The first page asks for a password.
+
+The same build without the script:
+
+```
+PORT=18480
+APP_SECRET=a long random string
+```
+
+Save those two lines as `.env`, then:
+
+```
+docker compose up -d --build
+```
+
+Compose publishes only `127.0.0.1`. Port 8080 is inside the image. SQLite keeps the rules in a Docker volume. This package does not start Postgres.
+
+Your existing program, on this same machine, calls:
 
 ```
 POST /v1/handle
@@ -94,10 +129,12 @@ Drop a file on the same page, or paste an old chat. An included file is searched
 
 Run the check when you want a number. It uses questions you marked, including ones the model does not get to copy from. Release when the number is one you would stand behind.
 
+## What it is built with
+
+Python 3.12. FastAPI and Uvicorn serve the desk. SQLAlchemy stores the rules in SQLite. httpx calls the model you connected. pypdf and python-docx read the files you drop. The screen is React and TypeScript, built with Vite, then served by the same process. Docker builds that into one image. Node is used only during the build.
+
+The Python libraries are in `requirements.txt`. The screen's libraries are in `web/package.json`. `requirements-dev.txt` adds pytest, and that is only for the tests in this repository.
+
 ## Later
 
-- An install image and a short script on the release page. The script checks for Docker, pulls the image, binds to localhost, and prints the address.
-- The same package, with an optional site name so you can teach from home. The web server you already have does the https part.
-- Your existing Facebook, shop, or mail program keeps sending. The script will not edit that program. It will print the local address to put where the model call sits now.
-
-That later work still does not fine-tune a model, and it still does not replace the tool that talks to the customer.
+A published image, so the script can pull it instead of building on the server. That image would still listen on this machine only, and it would still not fine-tune a model or replace the tool that talks to the customer.

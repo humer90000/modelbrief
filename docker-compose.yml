@@ -1,0 +1,15 @@
+# 8080 is inside the image. The host port is only on this machine.
+services:
+  desk:
+    build: .
+    ports:
+      - "127.0.0.1:${PORT:-18480}:8080"
+    environment:
+      DATA_DIR: /srv/data
+      APP_SECRET: ${APP_SECRET:-}
+    volumes:
+      - deskdata:/srv/data
+    restart: unless-stopped
+
+volumes:
+  deskdata:

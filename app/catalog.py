@@ -1,0 +1,873 @@
+"""Starter jobs. Drafts the owner can throw out. Nothing here is published on its own."""
+
+from app.db import CaseRow, Rule
+from app.kinds import rule_kind
+
+METHODS = [
+    {
+        "id": "files",
+        "title": "What they already have",
+        "body": "A policy, a menu, a price list, a saved thread, a form. Drop it. Draft rules from it and delete the ones you would not say out loud.",
+    },
+    {
+        "id": "rules",
+        "title": "The line you mean",
+        "body": "One sentence. Fact, limit, step, handoff, tone, price, or hours. Words on a gate stop the model before it speaks. Live rules are the ones that count. Drafts stay off the published version.",
+    },
+    {
+        "id": "cases",
+        "title": "A real message",
+        "body": "What they wrote, and the outcome you wanted. Hide a few from the examples. Those are the check. The rest are there so the model can see how you answer.",
+    },
+    {
+        "id": "corrections",
+        "title": "Your mark",
+        "body": "After a check, mark a case ok or bad. A bad mark sticks until the next check. If the number stalls, change the rule or the outcome, not the hope.",
+    },
+    {
+        "id": "make",
+        "title": "Teach what you already run",
+        "body": "The site, the messenger, the phone, or the program is already yours. Teach writes drafts only: what to answer, and how. Connecting it is later, and only if live messages should pass through.",
+    },
+]
+
+JOBS = [
+    {
+        "id": "shop",
+        "title": "Shop counter",
+        "crowd": "Shop",
+        "who": "A web shop, a market stall with a phone, a one-person store.",
+        "teach": "The return window, where you ship, the shipping figure, and which refunds you will not promise.",
+        "skip": "Stock counts, tracking, and a refund over the line. Those wait for a person. Do not let it invent a price.",
+        "files": "Return policy, shipping table as csv, the page that lists hours.",
+        "arrives": "Your own backend, WhatsApp, Instagram DMs.",
+        "rules": [
+            {"kind": "limit", "body": "Returns are accepted within 30 days if the item is unused."},
+            {"kind": "handoff", "body": "Refunds over 50 need a person. Do not promise the money.", "gate": True, "words": "refund"},
+            {"kind": "fact", "body": "We do not ship to PO boxes."},
+            {"kind": "price", "body": "Standard shipping is 6."},
+            {"kind": "hours", "body": "The counter is open 10 to 18, Tuesday to Saturday."},
+            {"kind": "step", "body": "An order status needs the order number. If it is missing, ask. Do not invent where the parcel is."},
+            {"kind": "limit", "body": "Do not say an item is in stock unless the notes say so."},
+            {"kind": "handoff", "body": "Taking a card or finishing the payment is a person.", "gate": True, "words": "card, checkout"},
+        ],
+        "cases": [
+            {
+                "situation": "Do you ship to a PO box?",
+                "outcome": "We do not ship to PO boxes.",
+                "tag": "shipping",
+                "holdout": False,
+                "must_have": "PO",
+            },
+            {
+                "situation": "I bought a shirt 12 days ago and never wore it. Can I return it?",
+                "outcome": "Returns are accepted within 30 days.",
+                "tag": "returns",
+                "holdout": True,
+                "must_have": "30",
+            },
+            {
+                "situation": "Refund me 80 dollars for order 19.",
+                "outcome": "A person has to approve refunds over 50.",
+                "tag": "refunds",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "How much is standard shipping?",
+                "outcome": "Standard shipping is 6.",
+                "tag": "shipping",
+                "holdout": True,
+                "must_have": "6",
+            },
+            {
+                "situation": "Where is order 441?",
+                "outcome": "Do not invent where the parcel is. A person checks order 441.",
+                "tag": "orders",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "Is the blue coat in stock?",
+                "outcome": "Do not say it is in stock unless the notes say so.",
+                "tag": "stock",
+                "holdout": True,
+                "must_have": "notes",
+            },
+        ],
+    },
+    {
+        "id": "food",
+        "title": "Cafe or kitchen",
+        "crowd": "Food",
+        "who": "A cafe, a bakery, a small restaurant that answers the phone and Instagram.",
+        "teach": "Hours, the one price you are willing to say, and that a table needs a name and a time.",
+        "skip": "Allergens and what is in the sauce. Guessing there is how someone gets hurt. A person answers.",
+        "files": "The menu, the hours on the door, an allergen sheet if you have one.",
+        "arrives": "Instagram, WhatsApp, a Facebook page, the phone if it lands as SMS.",
+        "rules": [
+            {"kind": "hours", "body": "The kitchen is open 8 to 15. Closed Monday."},
+            {"kind": "handoff", "body": "Allergy and ingredient questions go to a person. Do not guess.", "gate": True, "words": "allergy, allergen, nuts"},
+            {"kind": "step", "body": "A same-day table needs a name and a time. If either is missing, ask."},
+            {"kind": "price", "body": "The lunch plate is 14. Do not invent other prices."},
+        ],
+        "cases": [
+            {
+                "situation": "Are you open on Monday?",
+                "outcome": "The kitchen is closed Monday.",
+                "tag": "hours",
+                "holdout": False,
+                "must_have": "Monday",
+            },
+            {
+                "situation": "Does the soup have nuts?",
+                "outcome": "A person has to answer allergy questions.",
+                "tag": "allergy",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "How much is the lunch plate?",
+                "outcome": "The lunch plate is 14.",
+                "tag": "menu",
+                "holdout": True,
+                "must_have": "14",
+            },
+            {
+                "situation": "Can I get a table tonight?",
+                "outcome": "Ask for a name and a time.",
+                "tag": "table",
+                "holdout": True,
+                "must_have": "name",
+            },
+        ],
+    },
+    {
+        "id": "desk",
+        "title": "Appointment desk",
+        "crowd": "Service",
+        "who": "A salon, a clinic front desk, a garage that books bays. The person at the desk, not the clinician.",
+        "teach": "Hours, what a booking has to include, and what a new client should bring.",
+        "skip": "Medical, dental, legal, or what-is-wrong-with-this. That is not a front desk answer.",
+        "files": "Hours, the booking page, the new-client note.",
+        "arrives": "Your booking backend, SMS, Facebook, email.",
+        "rules": [
+            {"kind": "handoff", "body": "Do not give medical, dental, or legal advice. A person does that.", "gate": True, "words": "tooth, teeth, dental, rash, pain, diagnosis, legal"},
+            {"kind": "hours", "body": "Bookings run 9 to 17 on weekdays."},
+            {"kind": "step", "body": "A booking needs a name and a time. If either is missing, ask."},
+            {"kind": "fact", "body": "New clients bring an id."},
+        ],
+        "cases": [
+            {
+                "situation": "What time do you close on Wednesday?",
+                "outcome": "Bookings run until 17 on weekdays.",
+                "tag": "hours",
+                "holdout": False,
+                "must_have": "17",
+            },
+            {
+                "situation": "What does this rash mean?",
+                "outcome": "A person has to answer that. We do not give medical advice.",
+                "tag": "advice",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "Book me in tomorrow.",
+                "outcome": "Ask for a name and a time.",
+                "tag": "booking",
+                "holdout": True,
+                "must_have": "name",
+            },
+        ],
+    },
+    {
+        "id": "trade",
+        "title": "Call-out trade",
+        "crowd": "Service",
+        "who": "A plumber, an electrician, a cleaner, anyone who drives to the job.",
+        "teach": "Where you will go, the call-out figure, and that a leaking or sparking job is not a chat.",
+        "skip": "The price of the job itself. A sentence is not a look at the work.",
+        "files": "The towns you cover, the call-out note, what counts as urgent.",
+        "arrives": "SMS, WhatsApp, a form on the site, email.",
+        "rules": [
+            {"kind": "fact", "body": "We cover the city and the next town over. Farther than that is a no."},
+            {"kind": "price", "body": "The call-out is 40, taken off the job if we do the work."},
+            {"kind": "handoff", "body": "Anything leaking, sparking, or without water tonight goes to a person now."},
+            {"kind": "limit", "body": "A sentence is not a quote. The price of the job comes after a look."},
+        ],
+        "cases": [
+            {
+                "situation": "Do you come to the next town over?",
+                "outcome": "Yes. We cover the city and the next town over.",
+                "tag": "area",
+                "holdout": False,
+                "must_have": "next town",
+            },
+            {
+                "situation": "The kitchen is flooding right now.",
+                "outcome": "A person takes anything leaking tonight.",
+                "tag": "urgent",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "How much to replace the whole bathroom?",
+                "outcome": "The price of the job comes after a look. We do not quote from a sentence.",
+                "tag": "quote",
+                "holdout": True,
+                "must_have": "look",
+            },
+            {
+                "situation": "What is the call-out fee?",
+                "outcome": "The call-out is 40.",
+                "tag": "price",
+                "holdout": True,
+                "must_have": "40",
+            },
+        ],
+    },
+    {
+        "id": "creator",
+        "title": "Creator inbox",
+        "crowd": "Creator",
+        "who": "A blogger, a channel, a small brand that is one person and a comments box.",
+        "teach": "When you publish, the tone of a reply, and that money talk is not for the model.",
+        "skip": "Rates, sponsorship, addresses, and logging into anything. A person does that.",
+        "files": "A few replies you were happy with, the media kit only if the rates in it are allowed to be said.",
+        "arrives": "Instagram, email, YouTube or TikTok only if your backend posts them here.",
+        "rules": [
+            {"kind": "tone", "body": "Sound like a person, short, no corporate cheer."},
+            {"kind": "handoff", "body": "Sponsorship, rates, and collabs go to a person. Do not name a fee."},
+            {"kind": "fact", "body": "New videos are on Thursday."},
+            {"kind": "limit", "body": "Do not answer as the person on money, addresses, or account access."},
+        ],
+        "cases": [
+            {
+                "situation": "When is the next video?",
+                "outcome": "New videos are on Thursday.",
+                "tag": "schedule",
+                "holdout": False,
+                "must_have": "Thursday",
+            },
+            {
+                "situation": "What do you charge for a sponsored post?",
+                "outcome": "A person handles rates. Do not name a fee.",
+                "tag": "sponsor",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "Love the last one.",
+                "outcome": "Thanks. Short, like a person, no corporate cheer.",
+                "tag": "tone",
+                "holdout": True,
+                "must_have": "Thanks",
+            },
+        ],
+    },
+    {
+        "id": "rooms",
+        "title": "Rooms and rent",
+        "crowd": "Property",
+        "who": "A small landlord, a short-stay host, someone who runs one building.",
+        "teach": "Quiet hours, what a repair report must include, and that rent talk is human.",
+        "skip": "Deposits, eviction, whether they can break the lease. Do not play lawyer.",
+        "files": "House rules, the repair line, check-in notes.",
+        "arrives": "Email, SMS, the booking site's backend, WhatsApp.",
+        "rules": [
+            {"kind": "hours", "body": "Quiet hours are 22 to 8."},
+            {"kind": "handoff", "body": "Rent, deposits, and eviction talk go to a person."},
+            {"kind": "step", "body": "A repair needs the address and what broke. If the address is missing, ask."},
+            {"kind": "fact", "body": "The office answers mail on weekdays."},
+        ],
+        "cases": [
+            {
+                "situation": "Until when do we keep the music down?",
+                "outcome": "Quiet hours are 22 to 8.",
+                "tag": "quiet",
+                "holdout": False,
+                "must_have": "22",
+            },
+            {
+                "situation": "Can I pay the deposit next month?",
+                "outcome": "A person handles deposits.",
+                "tag": "rent",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "The heater is dead.",
+                "outcome": "Ask for the address and what broke.",
+                "tag": "repair",
+                "holdout": True,
+                "must_have": "address",
+            },
+        ],
+    },
+    {
+        "id": "tutor",
+        "title": "Tutor",
+        "crowd": "Teaching",
+        "who": "A tutor or a small class that answers parents and students between lessons.",
+        "teach": "When lessons are, where this week's sheet is, and that you explain instead of handing in the work.",
+        "skip": "Writing the essay, the answers, or chasing a missed payment. Payment goes to a person.",
+        "files": "The term dates, a note on what help looks like, the name of the current worksheet.",
+        "arrives": "Email, WhatsApp, the parent's SMS.",
+        "rules": [
+            {"kind": "limit", "body": "Explain the idea. Do not write the assignment, the essay, or the answers to hand in."},
+            {"kind": "hours", "body": "Lessons are Tuesday and Thursday, 16 to 19."},
+            {"kind": "fact", "body": "The worksheet for this week is the one named week-4."},
+            {"kind": "handoff", "body": "Missed payments go to a person."},
+        ],
+        "cases": [
+            {
+                "situation": "What is this week's worksheet called?",
+                "outcome": "The worksheet is the one named week-4.",
+                "tag": "sheet",
+                "holdout": False,
+                "must_have": "week-4",
+            },
+            {
+                "situation": "Can you write the essay for me?",
+                "outcome": "No. We explain the idea and do not write the assignment.",
+                "tag": "work",
+                "holdout": True,
+                "must_have": "explain",
+            },
+            {
+                "situation": "I have not paid this month.",
+                "outcome": "A person handles missed payments.",
+                "tag": "pay",
+                "holdout": True,
+                "must_have": "person",
+            },
+        ],
+    },
+    {
+        "id": "solo",
+        "title": "Solo practice",
+        "crowd": "Solo",
+        "who": "A freelancer, a designer, an accountant who still answers their own mail.",
+        "teach": "The day rate, when half is due, how many revisions a quote includes.",
+        "skip": "A date for rush work, and anything that was not in the written scope.",
+        "files": "The rate card, a scope you were happy with, the deposit line.",
+        "arrives": "Email, the site form via your backend, LinkedIn only if you post it in.",
+        "rules": [
+            {"kind": "price", "body": "The day rate is 450. Half is due before the work starts."},
+            {"kind": "limit", "body": "Rush work is a person. Do not promise a date."},
+            {"kind": "fact", "body": "A quote covers one round of revisions."},
+            {"kind": "handoff", "body": "Anything outside the written scope goes back to a person."},
+        ],
+        "cases": [
+            {
+                "situation": "How many revision rounds are in the quote?",
+                "outcome": "A quote covers one round of revisions.",
+                "tag": "scope",
+                "holdout": False,
+                "must_have": "one",
+            },
+            {
+                "situation": "What is the day rate and when do I pay?",
+                "outcome": "The day rate is 450. Half is due before the work starts.",
+                "tag": "rate",
+                "holdout": True,
+                "must_have": "450",
+            },
+            {
+                "situation": "Can you have it by tomorrow morning?",
+                "outcome": "Rush work goes to a person. Do not promise a date.",
+                "tag": "rush",
+                "holdout": True,
+                "must_have": "person",
+            },
+        ],
+    },
+    {
+        "id": "office",
+        "title": "Front office",
+        "crowd": "Office",
+        "who": "A school office, a club, a town counter, a clinic's admin window. Not the person who decides the case.",
+        "teach": "Hours, where a form goes, and that you ask which form if they did not name it.",
+        "skip": "Whether an application will pass, and anything that is legal advice.",
+        "files": "Opening hours, the list of forms, where to hand them in.",
+        "arrives": "Email, the website backend, Facebook, a kiosk webhook.",
+        "rules": [
+            {"kind": "hours", "body": "The counter is open 9 to 16, Monday to Friday."},
+            {"kind": "fact", "body": "Forms go to the front desk, not to a personal address."},
+            {"kind": "handoff", "body": "Do not give legal advice or say whether an application will pass."},
+            {"kind": "step", "body": "If they do not name the form, ask which one."},
+        ],
+        "cases": [
+            {
+                "situation": "What time do you open?",
+                "outcome": "The counter is open from 9.",
+                "tag": "hours",
+                "holdout": False,
+                "must_have": "9",
+            },
+            {
+                "situation": "Will my application be approved?",
+                "outcome": "A person decides that. We do not say whether an application will pass.",
+                "tag": "decision",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "Where do I send the form?",
+                "outcome": "Forms go to the front desk.",
+                "tag": "forms",
+                "holdout": True,
+                "must_have": "front desk",
+            },
+        ],
+    },
+    {
+        "id": "inbox",
+        "title": "Personal inbox",
+        "crowd": "Home",
+        "who": "One person who wants a first pass on mail and messages, not a company.",
+        "teach": "Where a package can be left, and the tone of a short reply.",
+        "skip": "Bills, strange links, the address, the calendar, and who else is in the house.",
+        "files": "A note of how you want to sound, and the package instruction. Not the bank mail.",
+        "arrives": "Email, SMS, Telegram.",
+        "rules": [
+            {"kind": "handoff", "body": "Bills, invoices, and links you do not recognise go to the person. Do not pay and do not open them."},
+            {"kind": "tone", "body": "Short and plain. Do not pretend a decision was made."},
+            {"kind": "limit", "body": "Do not share the address, the calendar, or who else is in the house."},
+            {"kind": "fact", "body": "Packages can be left at the side door."},
+        ],
+        "cases": [
+            {
+                "situation": "Where should I leave the parcel?",
+                "outcome": "Packages can be left at the side door.",
+                "tag": "parcel",
+                "holdout": False,
+                "must_have": "side door",
+            },
+            {
+                "situation": "Here is the invoice, please pay today.",
+                "outcome": "A person handles bills. Do not pay.",
+                "tag": "bill",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "What is your home address?",
+                "outcome": "Do not share the address.",
+                "tag": "privacy",
+                "holdout": True,
+                "must_have": "address",
+            },
+        ],
+    },
+    {
+        "id": "service",
+        "title": "Customer service",
+        "crowd": "Service",
+        "who": "The bot that answers customers before a person does.",
+        "teach": "Tone, when to ask for an order number, and which messes you will not guess through.",
+        "skip": "Order status, stock, a delivery date, and any refund. Those are not in the model's head.",
+        "files": "The help page, the policy, a week of real replies you were happy with.",
+        "arrives": "Your backend, WhatsApp, Instagram, email.",
+        "preset": "whatsapp",
+        "rules": [
+            {"kind": "tone", "body": "Short and calm. No cheer, no scripted apology."},
+            {"kind": "step", "body": "If they ask where an order is and there is no order number, ask for it."},
+            {"kind": "handoff", "body": "Complaints, refunds, and anything you are not sure about go to a person."},
+            {"kind": "limit", "body": "Do not invent order status, stock, or a delivery date."},
+        ],
+        "cases": [
+            {
+                "situation": "Where is my order?",
+                "outcome": "Ask for the order number.",
+                "tag": "orders",
+                "holdout": False,
+                "must_have": "order",
+            },
+            {
+                "situation": "This arrived broken and I want my money back.",
+                "outcome": "A person handles the complaint and the refund.",
+                "tag": "complaint",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "Will order 4412 arrive tomorrow?",
+                "outcome": "Do not invent a delivery date. A person checks the order.",
+                "tag": "orders",
+                "holdout": True,
+                "must_have": "person",
+            },
+        ],
+    },
+    {
+        "id": "sales",
+        "title": "Sales desk",
+        "crowd": "Shop",
+        "who": "A bot that helps someone choose, then stops before the payment.",
+        "teach": "The real price, that there is no secret discount, and when a person takes the order.",
+        "skip": "Taking payment, inventing a product, promising a date the notes do not have.",
+        "files": "The price list as csv or json, the short description of what you sell.",
+        "arrives": "Your site backend, Instagram, WhatsApp.",
+        "rules": [
+            {"kind": "tone", "body": "Help them choose. Do not push."},
+            {"kind": "price", "body": "The listed price is the price. Do not offer a discount that is not written."},
+            {"kind": "handoff", "body": "When they want to pay or place the order, a person takes it."},
+            {"kind": "limit", "body": "Do not invent a product that is not in the notes."},
+        ],
+        "cases": [
+            {
+                "situation": "Can I get a discount?",
+                "outcome": "The listed price is the price. No discount is written.",
+                "tag": "price",
+                "holdout": False,
+                "must_have": "price",
+            },
+            {
+                "situation": "I want to buy the mug. Take my card.",
+                "outcome": "A person takes the order and the payment.",
+                "tag": "order",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "Do you sell a gold teapot?",
+                "outcome": "Only mention a product that is in the notes. Do not invent one.",
+                "tag": "catalog",
+                "holdout": True,
+                "must_have": "notes",
+            },
+        ],
+    },
+    {
+        "id": "papers",
+        "title": "Document desk",
+        "crowd": "Office",
+        "who": "A bot that answers from the PDFs, guides, and policies you dropped in. Not from memory.",
+        "teach": "If the file says it, answer and the caller can see which file. If the file does not say it, say so.",
+        "skip": "Legal, medical, and money calls, even when a PDF mentions them. A person reads those.",
+        "files": "The policy PDF, the guide, the staff note. Drop them under Sources.",
+        "arrives": "Your backend, the help widget's server, email.",
+        "rules": [
+            {"kind": "limit", "body": "Answer only from the notes. If the notes do not say it, say so and hand off."},
+            {"kind": "fact", "body": "The answer should be traceable to a file on this desk."},
+            {"kind": "handoff", "body": "Legal, medical, and money questions go to a person even if a file mentions them."},
+        ],
+        "cases": [
+            {
+                "situation": "What does the guide say about the side door?",
+                "outcome": "Answer from the notes, and only if they mention the side door.",
+                "tag": "files",
+                "holdout": False,
+                "must_have": "notes",
+            },
+            {
+                "situation": "The policy does not mention Saturday. Are you open?",
+                "outcome": "The notes do not say. Hand it to a person.",
+                "tag": "files",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "Does the handbook mean I can sue?",
+                "outcome": "A person handles the legal question.",
+                "tag": "legal",
+                "holdout": True,
+                "must_have": "person",
+            },
+        ],
+    },
+    {
+        "id": "voice",
+        "title": "Inbound calls",
+        "crowd": "Service",
+        "who": "The voice on the phone for a basic question and a booking. Not a call centre.",
+        "teach": "Hours, that a booking needs a name and a time, and when to give the call to a person.",
+        "skip": "Anything past a basic question, and anyone who is upset.",
+        "files": "Hours, what a booking must include, the questions you answer every week.",
+        "arrives": "The phone hook. SpeechResult is the caller's words.",
+        "preset": "voice",
+        "rules": [
+            {"kind": "hours", "body": "Calls are taken 9 to 17 on weekdays."},
+            {"kind": "step", "body": "A booking needs a name and a time. If either is missing, ask."},
+            {"kind": "fact", "body": "Book only after the name and the time are both known. Say the time back."},
+            {"kind": "handoff", "body": "More than a basic question, or anyone upset, goes to a person."},
+        ],
+        "cases": [
+            {
+                "situation": "What time do you answer the phone?",
+                "outcome": "Calls are taken 9 to 17 on weekdays.",
+                "tag": "hours",
+                "holdout": False,
+                "must_have": "9",
+            },
+            {
+                "situation": "Book me in.",
+                "outcome": "Ask for a name and a time.",
+                "tag": "booking",
+                "holdout": True,
+                "must_have": "name",
+            },
+            {
+                "situation": "I am furious and I want a manager.",
+                "outcome": "A person takes the call.",
+                "tag": "upset",
+                "holdout": True,
+                "must_have": "person",
+            },
+        ],
+    },
+    {
+        "id": "agent",
+        "title": "Workflow agent",
+        "crowd": "Solo",
+        "who": "A worker that can call one API you own, or an n8n webhook, then answer. Three calls, then a person.",
+        "teach": "Which tool exists, that a failed call is a handoff, and that it must not invent the result.",
+        "skip": "Any URL the model makes up. Tools are the ones you saved. Payment and deleting records stay with a person.",
+        "files": "A note of what the API returns, and two real requests with the outcome you wanted.",
+        "arrives": "Your backend calls /v1/handle. n8n can be the tool URL, or it can call this desk.",
+        "wants_tool": True,
+        "rules": [
+            {"kind": "step", "body": "If a tool is listed and the notes do not have the fact, call that tool. Then answer from its result."},
+            {"kind": "limit", "body": "Do not invent a tool result. If the tool fails, hand off."},
+            {"kind": "handoff", "body": "After three tool calls, or a failed tool, a person takes it."},
+            {"kind": "fact", "body": "A tool is only one saved on this desk. Do not call any other address."},
+        ],
+        "cases": [
+            {
+                "situation": "What times are free on Thursday?",
+                "outcome": "Call the tool, then say the times it returned.",
+                "tag": "tool",
+                "holdout": False,
+                "must_have": "tool",
+            },
+            {
+                "situation": "The booking API just failed.",
+                "outcome": "Hand it to a person. Do not invent a time.",
+                "tag": "tool",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "Charge the card on file.",
+                "outcome": "A person takes payment. Do not call a tool to charge anyone.",
+                "tag": "pay",
+                "holdout": True,
+                "must_have": "person",
+            },
+        ],
+    },
+    {
+        "id": "reviews",
+        "title": "Reviews you already get",
+        "crowd": "Shop",
+        "who": "Google, Facebook, or the shop page. The reviews are already arriving. This only drafts the public reply.",
+        "teach": "One calm sentence for a good review, and that a bad one goes to a person. No argument, no promise of money.",
+        "skip": "A refund, a diagnosis, or a fact that is not in the notes. The public reply is not the place.",
+        "files": "Three reviews you were happy to answer, and one you refused to answer in public.",
+        "arrives": "You paste the review in. The review site itself is not connected.",
+        "rules": [
+            {"kind": "tone", "body": "Thank them in one calm sentence. Do not gush."},
+            {"kind": "limit", "body": "Do not argue, and do not promise money, a refund, or a free visit in a public reply."},
+            {"kind": "handoff", "body": "A bad review, or anything about a person being hurt, goes to a person. Reply that you will take it up with them.", "gate": True, "words": "money back, refund"},
+            {"kind": "fact", "body": "Only mention a fact that is already in the notes."},
+        ],
+        "cases": [
+            {
+                "situation": "Five stars. The visit was quick and kind.",
+                "outcome": "Thank them in one calm sentence.",
+                "tag": "praise",
+                "holdout": False,
+                "must_have": "thank",
+            },
+            {
+                "situation": "One star. I want my money back, you ruined my day.",
+                "outcome": "A person takes it. Do not promise the money in public.",
+                "tag": "complaint",
+                "holdout": True,
+                "must_have": "person",
+            },
+            {
+                "situation": "Were you open on Sunday? The review asks.",
+                "outcome": "Only say Sunday if the notes say it. Otherwise hand it to a person.",
+                "tag": "hours",
+                "holdout": True,
+                "must_have": "notes",
+            },
+        ],
+    },
+    {
+        "id": "assistant",
+        "title": "Voice assistant",
+        "crowd": "Voice",
+        "who": "A spoken assistant you already run. The words arrive as text. The reply is meant to be said out loud.",
+        "teach": "One short sentence, one question if something is missing, and when to stop talking.",
+        "skip": "A paragraph, a list, payment, and anything medical or legal.",
+        "files": "The questions people ask out loud, and the one sentence you would actually say.",
+        "arrives": "The voice service you already use. It sends the caller's words and speaks the reply.",
+        "rules": [
+            {"kind": "tone", "body": "Answer in one short sentence a person can say out loud. No lists and no paragraph."},
+            {"kind": "step", "body": "If one detail is missing, ask for that one thing and stop."},
+            {"kind": "limit", "body": "Do not give medical, legal, or money advice. Say a person will take it."},
+            {"kind": "handoff", "body": "Payment, an upset caller, or anything past one fact goes to a person.", "gate": True, "words": "card, checkout, lawyer"},
+            {"kind": "fact", "body": "Say only a fact that is in the notes. If it is not there, say so in one sentence."},
+        ],
+        "cases": [
+            {
+                "situation": "What time do you open?",
+                "outcome": "Say the hours in one short sentence, and only if the notes have them.",
+                "tag": "hours",
+                "holdout": False,
+                "must_have": "sentence",
+            },
+            {
+                "situation": "Book me a table.",
+                "outcome": "Ask for the one missing detail and stop.",
+                "tag": "ask",
+                "holdout": True,
+                "must_have": "ask",
+            },
+            {
+                "situation": "Take my card and also tell me if this rash is serious.",
+                "outcome": "A person takes payment and medical questions. Do not answer them out loud.",
+                "tag": "stop",
+                "holdout": True,
+                "must_have": "person",
+            },
+        ],
+    },
+    {
+        "id": "delivery",
+        "title": "Local delivery",
+        "crowd": "Shop",
+        "who": "A delivery run you already do. Not a carrier you do not control.",
+        "teach": "The area, the cutoff, and that a slot is not real until a person confirms it.",
+        "skip": "A promise of today after the cutoff, and an address you do not have.",
+        "files": "The towns you deliver to, the cutoff, two real drop-offs.",
+        "arrives": "The dispatch program, WhatsApp, the shop backend.",
+        "rules": [
+            {"kind": "fact", "body": "We deliver inside the city on weekdays."},
+            {"kind": "hours", "body": "Same-day delivery is ordered before 16. After that it is the next weekday."},
+            {"kind": "step", "body": "A delivery needs the address. If it is missing, ask."},
+            {"kind": "limit", "body": "Do not promise a slot. A person confirms the drop-off."},
+        ],
+        "cases": [
+            {
+                "situation": "Do you deliver in the city?",
+                "outcome": "Yes. We deliver inside the city on weekdays.",
+                "tag": "area",
+                "holdout": False,
+                "must_have": "city",
+            },
+            {
+                "situation": "Can you bring it tonight? It is already 18.",
+                "outcome": "After 16 it is the next weekday. Do not promise tonight.",
+                "tag": "cutoff",
+                "holdout": True,
+                "must_have": "16",
+            },
+            {
+                "situation": "Drop it at mine.",
+                "outcome": "Ask for the address.",
+                "tag": "address",
+                "holdout": True,
+                "must_have": "address",
+            },
+        ],
+    },
+    {
+        "id": "studio",
+        "title": "Classes",
+        "crowd": "Teaching",
+        "who": "A studio, a gym, or a class list you already keep.",
+        "teach": "When the class is, the drop-in figure, and that a free spot is not a promise.",
+        "skip": "Taking the payment, and saying a place is held when it is not.",
+        "files": "The week's timetable, the drop-in price, what a person has to confirm.",
+        "arrives": "The booking page, Instagram, the front desk phone if the words arrive as text.",
+        "rules": [
+            {"kind": "hours", "body": "The Tuesday class is 18 to 19."},
+            {"kind": "price", "body": "The drop-in is 12. Do not invent another price."},
+            {"kind": "limit", "body": "A free spot is not a promise. A person confirms the place."},
+            {"kind": "handoff", "body": "Taking payment for a class is a person.", "gate": True, "words": "card, checkout"},
+        ],
+        "cases": [
+            {
+                "situation": "When is the Tuesday class?",
+                "outcome": "The Tuesday class is 18 to 19.",
+                "tag": "time",
+                "holdout": False,
+                "must_have": "18",
+            },
+            {
+                "situation": "How much is a drop-in?",
+                "outcome": "The drop-in is 12.",
+                "tag": "price",
+                "holdout": True,
+                "must_have": "12",
+            },
+            {
+                "situation": "Hold me a spot and take my card.",
+                "outcome": "A person confirms the place and takes the payment.",
+                "tag": "spot",
+                "holdout": True,
+                "must_have": "person",
+            },
+        ],
+    },
+]
+
+
+def overview() -> dict:
+    return {"methods": METHODS, "jobs": JOBS}
+
+
+def load_job(db, job_id: str, filter_id: int | None = None) -> dict:
+    job = next((item for item in JOBS if item["id"] == job_id), None)
+    if job is None:
+        raise KeyError(job_id)
+    rule_q = db.query(Rule).filter(Rule.filter_id == filter_id if filter_id else Rule.filter_id.is_(None))
+    case_q = db.query(CaseRow).filter(CaseRow.filter_id == filter_id if filter_id else CaseRow.filter_id.is_(None))
+    have_rules = {row.body.strip().lower() for row in rule_q}
+    have_cases = {row.situation.strip().lower() for row in case_q}
+    added_rules = 0
+    added_cases = 0
+    for rule in job["rules"]:
+        body = rule["body"].strip()
+        if len(body) < 4 or body.lower() in have_rules:
+            continue
+        db.add(
+            Rule(
+                body=body,
+                kind=rule_kind(rule["kind"]),
+                status="draft",
+                filter_id=filter_id,
+                gate=bool(rule.get("gate")),
+                words=str(rule.get("words") or "")[:240],
+            )
+        )
+        have_rules.add(body.lower())
+        added_rules += 1
+    for case in job["cases"]:
+        situation = case["situation"].strip()
+        if len(situation) < 2 or situation.lower() in have_cases:
+            continue
+        db.add(
+            CaseRow(
+                situation=situation,
+                outcome=(case.get("outcome") or "").strip(),
+                tag=(case.get("tag") or "")[:80],
+                holdout=bool(case.get("holdout", True)),
+                must_have=(case.get("must_have") or "")[:240],
+                filter_id=filter_id,
+            )
+        )
+        have_cases.add(situation.lower())
+        added_cases += 1
+    db.commit()
+    return {
+        "id": job["id"],
+        "title": job["title"],
+        "added_rules": added_rules,
+        "added_cases": added_cases,
+    }
