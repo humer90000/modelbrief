@@ -6,7 +6,7 @@ Modelbrief is the brief you keep for an AI you already pay for. A shop, a cafe, 
 
 It does not fine-tune the model. The weights stay as they were. The next question starts again from the release you last sent.
 
-People look for this when they want a small business to answer from its own documents: a return policy, a price, opening hours, a booking rule, a delivery area. The usual freelance job is "make the AI follow our files." That is this. The program you already use stays the one that talks to the customer.
+People look for this when they want a small business to answer from its own documents: a return policy, a price, opening hours, a booking rule, a delivery area.
 
 ## A coat, twelve days later
 
