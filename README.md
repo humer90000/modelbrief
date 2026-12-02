@@ -22,6 +22,16 @@ The first screen is the thing you already run. Messages on one side. The work on
 
 ![What should it learn to answer. The site, the messengers, the shop, delivery, and the rest.](shots/home.png)
 
+## Any question, then a correction
+
+You can ask anything a customer might send. The model's answer shows in the thread. If the sentence is short, wrong, or missing a fact, you mark it and write the line you would actually send. The next practice answer can use that line. Customers still hear the last release until you press Release.
+
+A hotel desk is the same page as the shop. The name is just "Hotel reception". A guest asks for a double room on Friday, then asks whether breakfast is included. The model answers both. Breakfast comes back as "served from 7 to 10" and never says it is included, so you mark Hours and rewrite it.
+
+![Hotel reception. A room question and a breakfast question, both answered in the thread.](shots/hotel.png)
+
+![Hours marked on the breakfast answer, with the sentence rewritten before it is saved.](shots/hotel-fix.png)
+
 ## What you can do
 
 - Teach one thing at a time. The site, WhatsApp, Telegram, Instagram, Facebook, the phone, a voice assistant, email, the shop, delivery, classes, a cafe, a call-out, booking, reviews, your files, or a program you already run.
@@ -71,7 +81,7 @@ Until you release, a caller gets nothing from that thing. Drafts stay on the des
 
 ## Teach
 
-Type the message a customer would send. The answer lands in the thread. The marks depend on the thing. A shop gets product, order, return, shipping, price, stock, refund, and hours. Facebook gets the reply, a photo, a complaint, hours, and a price. The other instruments have their own set.
+Type any message a customer would send. A coat return, a room on Friday, breakfast, a late checkout. The answer lands in the thread, and you correct the one that is off. The marks depend on the thing. A shop gets product, order, return, shipping, price, stock, refund, and hours. Facebook gets the reply, a photo, a complaint, hours, and a price. The other instruments have their own set.
 
 - Right. The sentence was good. The check keeps this one.
 - Wrong, a fact, hours, a price, or a mark that matches the instrument. You write the sentence. The next practice answer can use that line. Customers hear it after Release.
