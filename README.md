@@ -8,6 +8,8 @@ It does not fine-tune the model. The weights stay as they were. The next questio
 
 People look for this when they want a small business to answer from its own documents: a return policy, a price, opening hours, a booking rule, a delivery area.
 
+The walk-through, with each step and the screens, is in [How to use it](HELP.md).
+
 ## A coat, twelve days later
 
 A customer writes: "Can I return this coat? I bought it 12 days ago."
