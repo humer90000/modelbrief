@@ -55,17 +55,67 @@ A shop question and a Facebook question are two filters on the same desk. You do
 - A practice question does not call your stock or calendar address. After you release, a real customer message can, if you saved that address.
 - Shared PHP hosting that cannot keep a process running cannot hold it. The model key would also be in the wrong place there.
 
-## What you need
-
-A machine you control. The same one that already runs the site, or the program that talks to customers. Shared PHP hosting that cannot keep a process running cannot hold it.
-
-Docker, with Compose. That is the only program you install on the server. The build uses Node to make the screen, then leaves Node out of the image. The running desk is Python. You do not install Python or Node yourself.
-
-A model you already have. A paid one needs its key. A local one, such as Ollama, does not. The script does not ask for the key and does not set the desk password.
-
 ## Install
 
-On the server:
+On the server you install two programs: Git and Docker. Git only downloads this repository. Docker builds the desk and keeps it running. Python, Node, and the libraries listed below are fetched during that build. Do not install them with apt, and do not install Postgres.
+
+The machine has to be one you control, with a couple of gigabytes free for the first build. Shared PHP hosting that cannot keep a process running cannot hold it.
+
+A model you already have comes later, from the desk, not from this script. A paid one needs its key. A local one, such as Ollama, does not.
+
+### 1. Check what is already there
+
+```
+git --version
+docker --version
+docker compose version
+```
+
+Each line should print a version. If a line says the command is not found, install that piece in the step below, then run the three lines again.
+
+### 2. Git, if the first line failed
+
+Ubuntu or Debian:
+
+```
+sudo apt-get update
+sudo apt-get install -y git
+```
+
+On another system, install Git the way that system usually does, then come back to step 1.
+
+### 3. Docker, if `docker` or `docker compose` failed
+
+Ubuntu. This is Docker Engine from Docker's own repository, and it includes the Compose plugin. The `docker.io` package in Ubuntu is a different build. Use these commands instead.
+
+```
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker "$USER"
+```
+
+On Debian the same commands work after you change `linux/ubuntu` to `linux/debian` in both the `curl` line and the `echo` line.
+
+Log out and back in so the group change applies. Until then the next commands need `sudo`. Run step 1 again. Both Docker lines should print a version.
+
+If the system is not Ubuntu or Debian, install Docker Engine and the Compose plugin from Docker's instructions for that system. Then run step 1 again. `docker compose version` has to work. A standalone `docker-compose` binary is not what the script calls.
+
+### 4. Compose only, if Docker itself already works
+
+```
+sudo apt-get update
+sudo apt-get install -y docker-compose-plugin
+```
+
+If apt says the package does not exist, the engine on the machine is not the one from the previous step. Do step 3.
+
+### 5. Start the desk
 
 ```
 git clone https://github.com/humer90000/modelbrief.git
@@ -73,26 +123,34 @@ cd modelbrief
 sh install.sh
 ```
 
-The script checks for Docker, picks a free high port starting at 18480, writes `.env`, and builds the image. It asks one question. Press Enter and the desk stays on this machine. Or type a name such as `train.shop.com`.
+The script checks Docker, picks a free high port starting at 18480, writes `.env`, and builds one image. It asks one question. Press Enter and the desk stays on this machine. Or type a name such as `train.shop.com`.
 
-It does not set the password, the model key, or the program that already answers customers. If nginx or Caddy is installed and you typed a name, it writes `desk.proxy.conf` and does not install that snippet. Copy it into the site file you already have, then reload that server yourself. Ports 80 and 443 stay with it.
+It does not set the password, the model key, or the program that already answers customers. If nginx or Caddy is installed and you typed a name, it writes `desk.proxy.conf` and does not install that snippet. Copy it into the site file you already have, then reload that server yourself. Ports 80 and 443 stay with the site.
 
 Open `http://127.0.0.1:<port>` on the server, or through a tunnel. The script prints the port. The first page asks for a password.
 
-The same build without the script:
+The same build without the script. Save these two lines as `.env` in this folder. `APP_SECRET` is a long random string you make up once and then leave alone.
 
 ```
 PORT=18480
 APP_SECRET=a long random string
 ```
 
-Save those two lines as `.env`, then:
+Then:
 
 ```
 docker compose up -d --build
 ```
 
-Compose publishes only `127.0.0.1`. Port 8080 is inside the image. SQLite keeps the rules in a Docker volume. This package does not start Postgres.
+Compose publishes only `127.0.0.1`. Port 8080 exists inside the image. SQLite keeps the rules in a Docker volume. A reboot does not empty that volume. `docker compose down -v` does.
+
+### Dependencies the image brings
+
+You do not install this list. The first `docker compose` build does.
+
+- Python 3.12. FastAPI and Uvicorn serve the desk. SQLAlchemy stores the rules in a SQLite file. httpx calls the model you connect. python-multipart takes uploads. pypdf and python-docx read the files you drop. psycopg is installed because the code can also speak Postgres. This package does not start Postgres.
+- Node 22, only while the image is built. The screen is React 19 and TypeScript, built with Vite. Node is not in the finished image.
+- The pinned lines are `requirements.txt` and `web/package.json`. `requirements-dev.txt` adds pytest, and that is only for the tests in this repository.
 
 Your existing program, on this same machine, calls:
 
@@ -128,12 +186,6 @@ Type any message a customer would send. A coat return, a room on Friday, breakfa
 Drop a file on the same page, or paste an old chat. An included file is searched for the next answer. A pasted chat feeds the check. A repeated reply can become a draft line, and that line stays off until you turn it on.
 
 Run the check when you want a number. It uses questions you marked, including ones the model does not get to copy from. Release when the number is one you would stand behind.
-
-## What it is built with
-
-Python 3.12. FastAPI and Uvicorn serve the desk. SQLAlchemy stores the rules in SQLite. httpx calls the model you connected. pypdf and python-docx read the files you drop. The screen is React and TypeScript, built with Vite, then served by the same process. Docker builds that into one image. Node is used only during the build.
-
-The Python libraries are in `requirements.txt`. The screen's libraries are in `web/package.json`. `requirements-dev.txt` adds pytest, and that is only for the tests in this repository.
 
 ## Later
 
