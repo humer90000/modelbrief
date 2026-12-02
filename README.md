@@ -2,7 +2,7 @@
 
 This project is in development and testing. It is not a finished release. There is no install package in this repository yet.
 
-Modelbrief is the brief you keep for an AI you already pay for. A shop, a cafe, a clinic desk, or a one-person delivery run puts in the price list, the return rule, and old chats. The model answers with that in front of it. The website, WhatsApp, Facebook, Instagram, Telegram, email, or the booking program you already run keeps sending the message. Modelbrief decides the sentence.
+Modelbrief is the brief you keep for a model you already have. That can be one you pay for, or one running on this machine. A shop, a cafe, a clinic desk, or a one-person delivery run puts in the price list, the return rule, and old chats. The model answers with that in front of it. The website, WhatsApp, Facebook, Instagram, Telegram, email, or the booking program you already run keeps sending the message. Modelbrief decides the sentence.
 
 It does not fine-tune the model. The weights stay as they were. The next question starts again from the release you last sent.
 
@@ -27,7 +27,7 @@ The first screen is the thing you already run. Messages on one side. The work on
 - Teach one thing at a time. The site, WhatsApp, Telegram, Instagram, Facebook, the phone, a voice assistant, email, the shop, delivery, classes, a cafe, a call-out, booking, reviews, your files, or a program you already run.
 - Ask what a customer would ask. Mark the answer.
 - Drop a price list, a policy PDF, a saved chat, or a page you already published. The next practice answer can use the parts that match the question.
-- Connect the model you already pay for. OpenAI, Groq, OpenRouter, Anthropic, or an OpenAI-compatible address on your own machine. The key stays on this server.
+- Connect a model you already have. A paid one: OpenAI, Groq, OpenRouter, Anthropic. Or a local one on this machine: Ollama, or any server that speaks the OpenAI chat API, including a GGUF you already run. The key, if there is one, stays on this server. A local model needs no key.
 - Release a version when you would let a new hire say it. Callers keep the previous version until then.
 - Restore the previous release.
 - From the program you already have, call this server on localhost. It returns the sentence. Your program sends that sentence on WhatsApp, Facebook, the site, or wherever it already sends.
@@ -63,7 +63,7 @@ Teaching from home is a name such as `train.example.com` on the web server you a
 ## Set up
 
 1. Open the desk. Pick a password you will remember. One owner. A reader can have a separate password later, and cannot release.
-2. The model button is at the bottom of the side list. Paste the base URL, the model id, and the key. The key is stored on this server.
+2. The model button is at the bottom of the side list. For a paid model, paste the base URL, the model id, and the key. For a local model, pick Ollama or Other and point the base URL at the server on this machine, usually `http://127.0.0.1:11434/v1`. Leave the key empty if that server does not ask for one.
 3. Pick the thing you already run.
 4. Starter lines come in off. Turn on the ones you would say out loud.
 
