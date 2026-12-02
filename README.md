@@ -6,7 +6,7 @@ Modelbrief is the brief you keep for a model you already have. That can be one y
 
 It does not fine-tune the model. The weights stay as they were. The next question starts again from the release you last sent.
 
-People look for this when they want a small business to answer from its own documents: a return policy, a price, opening hours, a booking rule, a delivery area.
+People look for this when they want a small business to answer from its own documents: a return policy, a price, opening hours, a booking rule, a delivery area. It is also handy for a chatbot that answers questions from those documents: a PDF, a guide, a policy, docx, txt, eml, or json. The answer is taken from the parts that match the question.
 
 The walk-through, with each step and the screens, is in [How to use it](HELP.md).
 
@@ -38,7 +38,7 @@ A hotel desk is the same page as the shop. The name is just "Hotel reception". A
 
 - Teach one thing at a time. The site, WhatsApp, Telegram, Instagram, Facebook, the phone, a voice assistant, email, the shop, delivery, classes, a cafe, a call-out, booking, reviews, your files, or a program you already run.
 - Ask what a customer would ask. Mark the answer.
-- Drop a price list, a policy PDF, a saved chat, or a page you already published. The next practice answer can use the parts that match the question.
+- Drop a price list, a guide, a policy, or a saved chat. A PDF, docx, txt, eml, or json is read from what is inside the file. The next practice answer uses the parts that match the question.
 - Connect a model you already have. A paid one: OpenAI, Groq, OpenRouter, Anthropic. Or a local one on this machine: Ollama, or any server that speaks the OpenAI chat API, including a GGUF you already run. The key, if there is one, stays on this server. A local model needs no key.
 - Release a version when you would let a new hire say it. Callers keep the previous version until then.
 - Restore the previous release.
