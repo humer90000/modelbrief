@@ -71,6 +71,25 @@ def test_a_job_lands_as_drafts_and_a_second_load_adds_nothing():
         _close(client)
 
 
+def test_a_whatsapp_txt_stays_a_chat_and_a_real_table_stays_a_table():
+    from app.ingest import sniff
+
+    chat = "\n".join([
+        "12/03/2024, 14:22 - Maya: Are you open on Sunday?",
+        "12/03/2024, 14:25 - Harbor Desk: We are closed on Sunday.",
+        "12/03/2024, 14:30 - Maya: And on Friday?",
+        "12/03/2024, 14:31 - Harbor Desk: A double on Friday is 120 a night.",
+    ]).encode()
+    assert sniff("harbor.txt", chat) == "txt"
+    assert "We are closed on Sunday" in extract("harbor.txt", chat)
+
+    table = b"day,hours\nMon,9 to 6\nTue,10 to 4\n"
+    assert sniff("hours.txt", table) == "csv"
+    lined = extract("hours.txt", table)
+    assert "day: Mon" in lined
+    assert "hours: 9 to 6" in lined
+
+
 def test_tables_reject_junk_and_keep_a_formula_from_looking_like_one():
     pulled = extract(
         "prices.csv",
@@ -213,3 +232,55 @@ def test_refuse_and_quote_are_actions_and_a_lecture_is_not():
     messages = build_messages([tone], [], [], "hello")
     assert "refuse" in messages[0]["content"]
     assert "quote" in messages[0]["content"]
+
+
+def test_a_mixed_pile_keeps_the_files_it_can_read():
+    import io
+    import zipfile
+
+    sheet = """<?xml version="1.0"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetData>
+    <row r="1">
+      <c r="A1" t="inlineStr"><is><t>name</t></is></c>
+      <c r="B1" t="inlineStr"><is><t>price</t></is></c>
+    </row>
+    <row r="2">
+      <c r="A2" t="inlineStr"><is><t>Tea</t></is></c>
+      <c r="B2"><v>3</v></c>
+    </row>
+  </sheetData>
+</worksheet>
+"""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as book:
+        book.writestr("xl/worksheets/sheet1.xml", sheet)
+    xlsx = buf.getvalue()
+    assert "name: Tea" in extract("prices.bin", xlsx)
+    assert "day: Mon" in extract("hours.txt", b"day,hours\nMon,9 to 6\n")
+
+    client = _client()
+    try:
+        pile = client.post(
+            "/api/sources/files",
+            files=[
+                ("file", ("prices.bin", xlsx, "application/octet-stream")),
+                ("file", ("note.html", b"<p>Open at 9.</p><script>nope()</script>", "text/html")),
+                ("file", ("monday.txt", b"We close on Monday.", "text/plain")),
+                ("file", ("broken.pdf", b"%PDF-1.4 nope", "application/pdf")),
+            ],
+        )
+        assert pile.status_code == 200, pile.text
+        body = pile.json()
+        names = {row["name"]: row for row in body["saved"]}
+        assert set(names) == {"prices.bin", "note.html", "monday.txt"}
+        assert names["prices.bin"]["kind"] == "table"
+        assert names["note.html"]["kind"] == "page"
+        assert any(row["name"] == "broken.pdf" and row["reason"] == "could not read it" for row in body["skipped"])
+        detail = client.get(f"/api/sources/{names['prices.bin']['id']}")
+        assert "name: Tea" in detail.json()["text"]
+        page = client.get(f"/api/sources/{names['note.html']['id']}")
+        assert "Open at 9" in page.json()["text"]
+        assert "nope" not in page.json()["text"]
+    finally:
+        _close(client)

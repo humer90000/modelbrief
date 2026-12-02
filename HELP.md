@@ -88,10 +88,22 @@ What happens: the line is saved for the shop. It is not what customers hear unti
 On the same page, under **What you already know**.
 
 1. Type a sentence you would say out loud, such as "We open at 9 and close at 6." Press **Add this fact**.
-2. Drop a price list, a policy, or a page you already published. Or press **Choose a file**.
+2. Drop several files at once, or press **Choose files**. A pdf, a spreadsheet, a page, and a note can go in together. Each one is read by what is inside it.
 3. Paste an old chat under **Paste a chat or a page**.
 
-An included file is searched for the next practice answer. A pasted chat feeds the check. If the same reply shows up twice, it can become a draft line. That line stays off until you turn it on.
+An included file is searched for the next practice answer. A pasted chat keeps every question and the reply, with the turns that led up to it. A later question can use the ones that match. If the same reply shows up twice, it can become a draft line. That line stays off until you turn it on.
+
+![A hotel chat file kept as 500 examples. Two repeated lines stay off.](shots/chat-kept.png)
+
+What you do: drop the export, or paste it. Leave the repeated lines off unless you would say them every time.
+
+What happens: the questions stay on this thing. A later question can use the closest old answers. Customers still hear the last release.
+
+![A Friday room question answered with 120 a night, the price from the uploaded chat.](shots/chat-answer.png)
+
+What you do: ask a question that looks like one in the chat.
+
+What happens: the sentence comes back from that chat. The label above it is the model's own guess. You still mark the answer.
 
 ## 8. Release, then let your program send it
 

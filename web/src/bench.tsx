@@ -147,6 +147,7 @@ export function Bench({
   onAsk,
   onCorrect,
   onFile,
+  fileNote,
   onPaste,
   onPageUrl,
   onInclude,
@@ -183,7 +184,8 @@ export function Bench({
   setPageUrl: (value: string) => void
   onAsk: () => Promise<Tried | null>
   onCorrect: (kind: string, text: string) => void
-  onFile: (file: File) => void
+  onFile: (files: File[]) => void
+  fileNote: string
   onPaste: (e: FormEvent) => void
   onPageUrl: (e: FormEvent) => void
   onInclude: (id: number, on: boolean) => void
@@ -362,23 +364,25 @@ export function Bench({
           onDrop={(e) => {
             e.preventDefault()
             setOver(false)
-            const file = e.dataTransfer.files?.[0]
-            if (file) onFile(file)
+            const picked = e.dataTransfer.files ? [...e.dataTransfer.files] : []
+            if (picked.length) onFile(picked)
           }}
         >
-          <p>Drop a chat, a document, or a past answer.</p>
+          <p>Drop files here. A pdf, a spreadsheet, a page, and a note can go in together.</p>
           <label className="btn ghost">
-            Choose a file
+            Choose files
             <input
               type="file"
+              multiple
               hidden
               onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) onFile(file)
+                const picked = e.target.files ? [...e.target.files] : []
+                if (picked.length) onFile(picked)
                 e.target.value = ""
               }}
             />
           </label>
+          {fileNote && <p className="muted">{fileNote}</p>}
         </div>
         <details className="fold slim">
           <summary>Paste a chat or a page</summary>

@@ -266,14 +266,24 @@ def build_messages(
         lines.append("")
         lines.append("How we handled similar ones:")
         for case in examples:
-            lines.append("In: " + _one_line(case.situation))
+            lines.append("In: " + _example_in(case.situation))
             lines.append("Out: " + _one_line(case.outcome))
     if notes:
+        # four full chunks on top of the examples ran past a small local model and the call timed out
+        kept = []
+        left = 1600
+        for note in notes:
+            if left < 80:
+                break
+            piece = (note or "").strip()[: min(700, left)]
+            if piece:
+                kept.append(piece)
+                left -= len(piece)
         lines.append("")
         lines.append("Notes from the files:")
-        for note in notes:
+        for note in kept:
             lines.append("---")
-            lines.append(note[:1100])
+            lines.append(note)
     if tools:
         lines.append("")
         lines.append("Tools you may call. One at a time, and only when the notes do not already say it.")
@@ -873,13 +883,23 @@ def _cited(db, chunks: list[Chunk]) -> list[dict]:
     return out[:4]
 
 
+def _ask_line(situation: str) -> str:
+    lines = [line.strip() for line in (situation or "").splitlines() if line.strip()]
+    if not lines:
+        return situation or ""
+    return lines[-1]
+
+
 def _examples(db, text: str, k: int = 4, filter_id: int | None = None) -> list[CaseRow]:
     rows = _scoped(db.query(CaseRow), CaseRow.filter_id, filter_id).filter(CaseRow.holdout == False).all()
     ranked = []
     for case in rows:
         if not (case.situation or "").strip() or not (case.outcome or "").strip():
             continue
-        ranked.append((overlap(case.situation, text), case))
+        asked = _ask_line(case.situation)
+        # overlap on the whole bubble let the previous reply outrank the question under it
+        score = overlap(asked, text) + 0.35 * overlap(case.situation or "", text)
+        ranked.append((score, case))
     ranked.sort(key=lambda item: item[0], reverse=True)
     picked = [case for score, case in ranked if score > 0][:k]
     if picked:
@@ -1129,6 +1149,22 @@ def _verdict(passed: int, total: int, target: float, stalled: bool, answered: in
     if rate >= target:
         return "Past your line. Publish if these cases are the ones you actually care about."
     return "Under the line. Fix the weak tags, or write the outcome more tightly, and run it again."
+
+
+def _example_in(text: str, n: int = 280) -> str:
+    rows = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    if not rows:
+        return ""
+    last = " ".join(rows[-1].split())
+    if len(rows) == 1:
+        return _one_line(last, n)
+    prior = " ".join(" ".join(rows[:-1]).split())
+    if len(last) + 3 >= n:
+        return _one_line(last, n)
+    room = n - len(last) - 3
+    if len(prior) > room:
+        prior = "…" + prior[-(room - 1):]
+    return prior + " / " + last
 
 
 def _one_line(text: str, n: int = 280) -> str:

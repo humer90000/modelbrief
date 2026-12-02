@@ -18,17 +18,34 @@ export function Sources({ filterId, onChange }: { filterId: number | null; onCha
   }
   useEffect(load, [])
 
-  async function send(file: File) {
-    if (file.size > 15 * 1024 * 1024) {
+  async function send(picked: File[]) {
+    const ok = picked.filter((file) => file.size <= 15 * 1024 * 1024)
+    const tooBig = picked.filter((file) => file.size > 15 * 1024 * 1024)
+    if (!ok.length) {
       setErr("file is too big (15mb)")
       return
     }
     setErr("")
     setBusy(true)
     const body = new FormData()
-    body.append("file", file)
+    for (const file of ok) body.append("file", file)
     try {
-      await api("/api/sources/file", { method: "POST", body })
+      const res = await api<{ saved: { name: string }[]; skipped: { name: string; reason: string }[]; cases?: number }>(
+        "/api/sources/files",
+        { method: "POST", body },
+      )
+      const missed = [
+        ...res.skipped,
+        ...tooBig.map((file) => ({ name: file.name, reason: "file is too big (15mb)" })),
+      ].filter((row) => row.reason)
+      const n = res.saved.length
+      const kept = res.cases || 0
+      setNote(
+        n
+          ? `Read ${n} ${n === 1 ? "file" : "files"}.${kept ? ` ${kept} ${kept === 1 ? "question" : "questions"} kept.` : ""}`
+          : "",
+      )
+      if (missed.length) setErr(missed.map((row) => (row.name ? `${row.name}: ${row.reason}` : row.reason)).join(" "))
       load()
       onChange()
     } catch (error) {
@@ -62,7 +79,7 @@ export function Sources({ filterId, onChange }: { filterId: number | null; onCha
     <>
       <h1>Sources</h1>
       <p className="lede">
-        Drop what the business already has. PDF, Word, a page, saved mail, a price list (csv or json), a note. Or paste a thread.
+        Drop what the business already has. Several files at once is fine: a pdf, a spreadsheet, a page, saved mail, a price list, a note. Or paste a thread.
       </p>
       <div
         className={over ? "drop over" : "drop"}
@@ -71,20 +88,20 @@ export function Sources({ filterId, onChange }: { filterId: number | null; onCha
         onDrop={(e) => {
           e.preventDefault()
           setOver(false)
-          const file = e.dataTransfer.files[0]
-          if (file) send(file)
+          const picked = [...e.dataTransfer.files]
+          if (picked.length) send(picked)
         }}
       >
-        <p>{busy ? "Reading…" : "Drop a file here"}</p>
+          <p>{busy ? "Reading…" : "Drop files here"}</p>
         <label className="btn ghost">
-          Choose a file
+          Choose files
           <input
             type="file"
-            accept=".pdf,.docx,.html,.htm,.eml,.csv,.tsv,.json,.md,.txt,text/plain,text/csv,application/json"
+            multiple
             hidden
             onChange={(e) => {
-              const file = e.target.files?.[0]
-              if (file) send(file)
+              const picked = e.target.files ? [...e.target.files] : []
+              if (picked.length) send(picked)
               e.target.value = ""
             }}
           />

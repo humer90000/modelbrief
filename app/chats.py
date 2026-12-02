@@ -17,6 +17,23 @@ _WA_HEAD = re.compile(r"^\[?\d{1,4}[./]\d{1,2}[./]\d{1,4}", re.I)
 _LAB = re.compile(r"^([A-Za-z][\w .'-]{0,40}):\s+(\S.*)$")
 
 
+NOTE_KEEP = 180_000
+# a few thousand real turns, still under the 15mb upload
+CHAT_KEEP = 8_000_000
+# a garbage file of "A: hi / B: ok" must not insert a few hundred thousand rows
+PAIR_KEEP = 20_000
+
+
+def kept_text(text: str) -> str:
+    text = (text or "").replace("\x00", "").strip()
+    if not text:
+        return ""
+    # a chat has to stay whole, or the questions past the first slice never get stored
+    if parse_chat(text):
+        return text[:CHAT_KEEP]
+    return text[:NOTE_KEEP]
+
+
 def parse_chat(text: str) -> list[dict]:
     turns = _whatsapp(text or "")
     if turns:
@@ -28,6 +45,11 @@ def parse_chat(text: str) -> list[dict]:
             names.append(turn["name"])
     if len(labeled) >= 2 and len(names) == 2:
         return labeled
+    # Guest, the desk, and a manager. A page with a few colons is not a thread.
+    if len(labeled) >= 4 and 3 <= len(names) <= 8:
+        lines = [line for line in (text or "").replace("\r\n", "\n").split("\n") if line.strip()]
+        if lines and len(labeled) >= int(len(lines) * 0.8):
+            return labeled
     return []
 
 
@@ -46,19 +68,37 @@ def read_chat(text: str, mine: str = "") -> dict:
     if real is None:
         raise ValueError("that name is not in the file")
     pairs: list[tuple[str, str]] = []
-    buf: list[str] = []
+    pending: list[str] = []
+    recent: list[str] = []
     for turn in turns:
-        if turn["name"].lower() != real.lower():
-            if turn["text"].strip():
-                buf.append(turn["text"].strip())
+        said = (turn["text"] or "").strip()
+        if not said:
             continue
-        situation = " ".join(buf).strip()
-        outcome = turn["text"].strip()
-        buf = []
-        if len(situation) >= 2 and len(outcome) >= 2:
-            pairs.append((situation, outcome))
+        who = turn["name"]
+        if who.lower() != real.lower():
+            pending.append(said)
+            recent.append(f"{who}: {said}")
+            continue
+        question = " ".join(pending).strip()
+        pending = []
+        if len(question) < 2 or len(said) < 2:
+            recent.append(f"{who}: {said}")
+            continue
+        # the question, plus the turns that led to it, not only the last bubble
+        window = recent[-6:]
+        situation = "\n".join(window).strip() or question
+        pairs.append((situation, said))
+        recent.append(f"{who}: {said}")
     rules = _repeated(pairs)
-    return {"speakers": names, "mine": real, "pairs": pairs[:40], "rules": rules[:8]}
+    # pairs[:40] dropped a real export after the first forty
+    kept = pairs[:PAIR_KEEP]
+    return {
+        "speakers": names,
+        "mine": real,
+        "pairs": kept,
+        "rules": rules,
+        "pair_count": len(pairs),
+    }
 
 
 def import_chat(db, source, mine: str, filter_id: int | None) -> dict:
@@ -81,7 +121,8 @@ def import_chat(db, source, mine: str, filter_id: int | None) -> dict:
                 situation=situation[:4000],
                 outcome=outcome[:4000],
                 tag="chat",
-                holdout=True,
+                # holdout=True kept the chat out of later answers and only fed the check
+                holdout=False,
                 source_id=source.id,
                 filter_id=filter_id,
             )

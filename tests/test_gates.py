@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from fastapi.testclient import TestClient
 
-from app.chats import parse_chat
+from app.chats import parse_chat, read_chat
 from app.db import Base, SessionLocal, init_db
 from app.gates import phrase_in
 from app.main import app
@@ -243,6 +243,89 @@ def test_a_chat_export_becomes_cases_and_a_repeated_line():
         _close(client)
 
 
+def test_a_long_export_keeps_the_later_questions():
+    lines = []
+    for i in range(2000):
+        lines.append(f"Customer: Question {i} about the blue coat?")
+        lines.append(f"Shop: Answer {i} is the one we sent.")
+    parsed = read_chat("\n".join(lines), "Shop")
+    assert len(parsed["pairs"]) == 2000
+    assert "Question 1999" in parsed["pairs"][-1][0]
+    assert parsed["pairs"][-1][1].startswith("Answer 1999")
+    assert "Answer 1998" in parsed["pairs"][-1][0]
+
+    client = _client()
+    try:
+        pad = "Customer: " + ("coat " * 40000)
+        body = "\n".join([pad, *lines[:40]])
+        assert len(body) > 180_000
+        src = client.post("/api/sources/paste", json={"name": "export.txt", "text": body}).json()
+        assert src["chars"] > 180_000
+        got = client.post(f"/api/sources/{src['id']}/chat", json={"mine": "Shop"})
+        assert got.status_code == 200, got.text
+        assert got.json()["added_cases"] == 20
+        cases = client.get("/api/cases").json()
+        assert len(cases) == 20
+        assert all(row["holdout"] is False for row in cases)
+        last = next(row for row in cases if "Question 19" in row["situation"])
+        assert last["outcome"].startswith("Answer 19")
+    finally:
+        _close(client)
+
+
+def test_a_dialogue_keeps_the_earlier_turns():
+    client = _client()
+    try:
+        text = "\n".join([
+            "Guest: I need a double room on Friday.",
+            "Desk: A double on Friday is 90 a night.",
+            "Manager: I can hold it until 18.",
+            "Guest: Can I check in late?",
+            "Desk: Check-in is until 22.",
+        ])
+        src = client.post("/api/sources/paste", json={"name": "thread.txt", "text": text}).json()
+        got = client.post(f"/api/sources/{src['id']}/chat", json={"mine": "Desk"})
+        assert got.status_code == 200, got.text
+        assert got.json()["added_cases"] == 2
+        cases = client.get("/api/cases").json()
+        late = next(row for row in cases if "late" in row["situation"].lower())
+        assert "Friday" in late["situation"]
+        assert late["outcome"].startswith("Check-in")
+        assert late["holdout"] is False
+    finally:
+        _close(client)
+
+
+def test_a_chat_in_a_pile_keeps_its_questions():
+    client = _client()
+    try:
+        chat = "\n".join([
+            "Customer: Do you ship to the door?",
+            "Shop: We ship to the door.",
+            "Customer: And on Sunday?",
+            "Shop: Closed on Sunday.",
+        ])
+        got = client.post(
+            "/api/sources/files",
+            files=[
+                ("file", ("thread.txt", chat.encode(), "text/plain")),
+                ("file", ("broken.pdf", b"%PDF-1.4 nope", "application/pdf")),
+            ],
+        )
+        assert got.status_code == 200, got.text
+        body = got.json()
+        assert body["cases"] == 2
+        assert len(body["saved"]) == 1
+        assert body["skipped"][0]["reason"] == "could not read it"
+        cases = client.get("/api/cases").json()
+        assert len(cases) == 2
+        sunday = next(row for row in cases if "Sunday" in row["situation"])
+        assert "door" in sunday["situation"].lower()
+        assert sunday["holdout"] is False
+    finally:
+        _close(client)
+
+
 def test_try_uses_the_live_line_and_a_gate_skips_the_model():
     client = _client()
     httpd, base = _server()
@@ -386,4 +469,31 @@ def test_two_things_keep_their_notes_and_their_calls():
         assert any(row["id"] == blue["id"] for row in client.get("/api/sources?main=1").json())
     finally:
         httpd.shutdown()
+        _close(client)
+
+
+def test_the_question_wins_over_the_reply_quoted_above_it():
+    client = _client()
+    try:
+        client.post("/api/cases", json={
+            "situation": "Maya: How much is a double room on Friday?",
+            "outcome": "A double room on Friday is 120 a night.",
+            "holdout": False,
+        })
+        client.post("/api/cases", json={
+            "situation": "Harbor Desk: A double room on Friday is 120 a night.\nSam: How much is the suite?",
+            "outcome": "The suite is 180 a night.",
+            "holdout": False,
+        })
+        from app.db import SessionLocal
+        from app.work import _examples
+
+        db = SessionLocal()
+        try:
+            picked = _examples(db, "How much is a double room on Friday?")
+            assert picked
+            assert "120" in (picked[0].outcome or "")
+        finally:
+            db.close()
+    finally:
         _close(client)

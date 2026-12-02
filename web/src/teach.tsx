@@ -86,6 +86,7 @@ export function Teach({
   const [info, setInfo] = useState<DeskInfo | null>(null)
   const [showModel, setShowModel] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
+  const [fileNote, setFileNote] = useState("")
   const [toolsOpen, setToolsOpen] = useState(false)
 
   const q = filterId ? `?filter_id=${filterId}` : "?main=1"
@@ -152,6 +153,7 @@ export function Teach({
     onFilter(id)
     setInside(true)
     setShowHelp(false)
+    setFileNote("")
     setNote("")
     setErr("")
   }
@@ -375,7 +377,7 @@ export function Teach({
           `/api/sources/${id}/chat`,
           { method: "POST", body: JSON.stringify({ mine, filter_id: filterId }) },
         )
-        setNote(
+        setFileNote(
           res.added_cases || res.added_rules
             ? `Read as ${res.mine}. ${res.added_cases} ${res.added_cases === 1 ? "example" : "examples"} and ${res.added_rules} ${res.added_rules === 1 ? "line" : "lines"}. Turn on the ones you would say.`
             : `Already read, as ${res.mine}.`,
@@ -449,6 +451,53 @@ export function Teach({
     } catch (error) {
       setErr(errText(error))
       setBusy("")
+    }
+  }
+
+  async function bringFiles(picked: File[]) {
+    const files = picked.filter((file) => file.size > 0 || file.name)
+    if (!files.length) return
+    if (files.length === 1) {
+      await bringFile(files[0])
+      return
+    }
+    const tooBig = files.filter((file) => file.size > 15 * 1024 * 1024)
+    const ok = files.filter((file) => file.size <= 15 * 1024 * 1024)
+    if (!ok.length) {
+      setErr("file is too big (15mb)")
+      return
+    }
+    setBusy("pull")
+    setErr("")
+    setNote("")
+    const body = new FormData()
+    for (const file of ok) body.append("file", file)
+    if (filterId) body.append("filter_id", String(filterId))
+    try {
+      const res = await api<{ saved: { name: string }[]; skipped: { name: string; reason: string }[]; cases?: number }>(
+        "/api/sources/files",
+        { method: "POST", body },
+      )
+      const missed = [
+        ...res.skipped.filter((row) => row.name || row.reason),
+        ...tooBig.map((file) => ({ name: file.name, reason: "file is too big (15mb)" })),
+      ]
+      const n = res.saved.length
+      const tail = missed.map((row) => (row.name ? `${row.name}: ${row.reason}` : row.reason)).join(" ")
+      const kept = res.cases || 0
+      setFileNote(
+        n
+          ? `Read ${n} ${n === 1 ? "file" : "files"}.${kept ? ` ${kept} ${kept === 1 ? "question" : "questions"} kept.` : ""}`
+          : "Nothing in that pile could be read.",
+      )
+      if (tail) setErr(tail)
+      else setErr("")
+    } catch (error) {
+      setErr(errText(error))
+    } finally {
+      setBusy("")
+      load()
+      onChange()
     }
   }
 
@@ -611,7 +660,8 @@ export function Teach({
             setPageUrl={setPageUrl}
             onAsk={see}
             onCorrect={correct}
-            onFile={bringFile}
+            onFile={bringFiles}
+            fileNote={fileNote}
             onPaste={bringText}
             onPageUrl={bringPage}
             onInclude={includeFile}

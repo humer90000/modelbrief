@@ -3,6 +3,8 @@ const SHOTS = {
   hotel: "/help/hotel.png",
   fix: "/help/hotel-fix.png",
   shop: "/help/shop.png",
+  kept: "/help/chat-kept.png",
+  answer: "/help/chat-answer.png",
 }
 
 export function Help({ onBack }: { onBack: () => void }) {
@@ -101,10 +103,18 @@ export function Help({ onBack }: { onBack: () => void }) {
           <p>On the same page, under <b>What you already know</b>.</p>
           <ol>
             <li>Type a sentence you would say out loud, such as "We open at 9 and close at 6." Press <b>Add this fact</b>.</li>
-            <li>Drop a price list, a policy, or a page you already published. Or press <b>Choose a file</b>.</li>
+            <li>Drop several files at once, or press <b>Choose files</b>. A pdf, a spreadsheet, a page, and a note can go in together. Each one is read by what is inside it.</li>
             <li>Paste an old chat under <b>Paste a chat or a page</b>.</li>
           </ol>
-          <p>An included file is searched for the next practice answer. A pasted chat feeds the check. If the same reply shows up twice, it can become a draft line. That line stays off until you turn it on.</p>
+          <p>An included file is searched for the next practice answer. A pasted chat keeps every question and the reply, with the turns that led up to it. A later question can use the ones that match. If the same reply shows up twice, it can become a draft line. That line stays off until you turn it on.</p>
+          <figure>
+            <img src={SHOTS.kept} alt="A hotel chat file kept as 500 examples. Two repeated lines stay off." />
+            <figcaption>A WhatsApp export of 500 questions was read as Harbor Desk. The examples stay. The two lines that were said twice stay off until you turn them on.</figcaption>
+          </figure>
+          <figure>
+            <img src={SHOTS.answer} alt="A Friday room question answered with 120 a night, the price from the uploaded chat." />
+            <figcaption>Asked again, a double room on Friday came back as 120 a night, the price written in that chat. The label above the sentence is the model's own guess. You still mark it.</figcaption>
+          </figure>
         </section>
 
         <section>

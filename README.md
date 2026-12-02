@@ -183,7 +183,7 @@ Type any message a customer would send. A coat return, a room on Friday, breakfa
 - A person takes it. You write what the customer reads while a person handles it.
 - Look up stock, or the calendar, when the answer has to ask a program you already run.
 
-Drop a file on the same page, or paste an old chat. An included file is searched for the next answer. A pasted chat feeds the check. A repeated reply can become a draft line, and that line stays off until you turn it on.
+Drop a file on the same page, or paste an old chat. An included file is searched for the next answer. A pasted chat keeps every question and the reply, with the turns that led up to it, and a later question can use the ones that match. A repeated reply can become a draft line, and that line stays off until you turn it on.
 
 Run the check when you want a number. It uses questions you marked, including ones the model does not get to copy from. Release when the number is one you would stand behind.
 

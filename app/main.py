@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.calltool import call_tool, clean_url
 from app.connectors import find_connector, list_connectors
 from app.catalog import load_job, overview
-from app.chats import import_chat
+from app.chats import import_chat, kept_text
 from app.gaps import apply_gap, hide_gap, list_gaps, show_gap
 from app.instruments import list_instruments, teach
 from app.make import create_job
@@ -43,7 +43,7 @@ from app.db import (
     read_session,
     sign,
 )
-from app.ingest import extract, file_kind
+from app.ingest import extract, file_kind, sniff
 from app.kinds import rule_kind
 from app.presets import PRESETS
 from app.llm import ModelError, ping
@@ -419,14 +419,12 @@ async def upload_source(
         text = extract(name, raw)
     except Exception as exc:
         raise HTTPException(400, f"could not read that file: {exc.__class__.__name__}") from exc
-    text = text.replace("\x00", "").strip()
+    text = kept_text(text)
     if not text:
         raise HTTPException(400, "nothing to read in that file")
-    if len(text) > 180_000:
-        text = text[:180_000]
     src = Source(
         name=name or "upload",
-        kind=file_kind(name),
+        kind=file_kind(name, raw),
         text=text,
         filter_id=_need_filter(db, filter_id),
         included=included.strip().lower() not in {"0", "false", "no"},
@@ -436,6 +434,77 @@ async def upload_source(
     db.refresh(src)
     index_source(db, src)
     return _source_out(db, src)
+
+
+def _one_text(db: Session, name: str, raw: bytes) -> tuple[str, str, bool]:
+    kind = sniff(name, raw)
+    if kind == "image":
+        from app.bring import see_image
+        from app.work import model_in_use
+
+        return see_image(model_in_use(db), name, raw), "picture", False
+    if kind == "audio":
+        from app.bring import hear
+        from app.work import model_in_use
+
+        return hear(model_in_use(db), name, raw), "voice", False
+    return extract(name, raw), file_kind(name, raw), True
+
+
+@app.post("/api/sources/files")
+async def upload_sources(
+    file: list[UploadFile] = File(...),
+    filter_id: int | None = Form(None),
+    db: Session = Depends(get_db),
+    _o: Owner = Depends(current),
+):
+    if not file:
+        raise HTTPException(400, "no files")
+    filt = _need_filter(db, filter_id)
+    saved = []
+    skipped = []
+    cases = 0
+    pile = file[:30]
+    if len(file) > 30:
+        skipped.append({"name": "", "reason": "stopped after 30 files"})
+    for file in pile:
+        name = (file.filename or "upload").replace("\\", "/").split("/")[-1][:240] or "upload"
+        try:
+            raw = await _read_upload(file)
+            text, kind, included = _one_text(db, name, raw)
+        except HTTPException as exc:
+            skipped.append({"name": name, "reason": str(exc.detail)})
+            continue
+        except ModelError as exc:
+            skipped.append({"name": name, "reason": str(exc)[:180]})
+            continue
+        except Exception:
+            skipped.append({"name": name, "reason": "could not read it"})
+            continue
+        text = kept_text(text)
+        if not text:
+            skipped.append({"name": name, "reason": "nothing to read"})
+            continue
+        src = Source(
+            name=name,
+            kind=kind,
+            text=text,
+            filter_id=filt,
+            included=included,
+        )
+        db.add(src)
+        db.commit()
+        db.refresh(src)
+        index_source(db, src)
+        learned = 0
+        if included:
+            try:
+                learned = import_chat(db, src, "", filt)["added_cases"]
+            except ValueError:
+                learned = 0
+        cases += learned
+        saved.append(_source_out(db, src))
+    return {"saved": saved, "skipped": skipped, "cases": cases}
 
 
 @app.get("/api/sources/{source_id}")
@@ -470,7 +539,7 @@ def paste_source(body: PasteIn, db: Session = Depends(get_db), _o: Owner = Depen
     src = Source(
         name=(body.name or "Pasted")[:240],
         kind="paste",
-        text=text[:180_000],
+        text=kept_text(text),
         filter_id=_need_filter(db, body.filter_id),
         included=True if body.included is None else bool(body.included),
     )
